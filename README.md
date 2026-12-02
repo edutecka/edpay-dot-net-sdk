@@ -12,7 +12,7 @@ EDPay .NET client for server-to-server payments and hosted checkout.
 Install the SDK from NuGet in your application's directory:
 
 ```bash
-dotnet add package EDPay.Sdk --version 1.6.2
+dotnet add package EDPay.Sdk --version 1.6.3
 ```
 
 ## Create a payment
@@ -116,7 +116,7 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Webhooks | `Webhooks.ListDeliveriesAsync` | `GET /v1/webhooks/deliveries` | Lists delivery attempts and their summary states. Monitor failed, pending, or completed event deliveries. |
 | Webhooks | `Webhooks.RetrieveDeliveryAsync` | `GET /v1/webhooks/deliveries/{id}` | Reads one delivery's status and attempt metadata. Inspect one delivery before deciding whether to retry it. |
 | Webhooks | `Webhooks.RetryDeliveryAsync` | `POST /v1/webhooks/deliveries/{id}/retry` | Queues a retry for an eligible failed delivery. Retry after fixing the receiver; the endpoint must be active. |
-| Public catalog and optional support chat | `Public.ListPaymentMethodsAsync` | `GET /v1/public/payment-methods` | Returns active payment methods and their public requirements without partner keys. Build a method selector and validate the selected method's required fields. |
+| Public catalog and optional support chat | `Public.ListPaymentMethodsAsync` | `GET /v1/public/payment-methods` | Returns active methods without partner keys. `logo_url` is the hosted logo URL; `pricing.available` is false with null tariff values until approved provider pricing is published. |
 | Public catalog and optional support chat | `Public.SupportChatAsync` | `POST /v1/public/support/chat` | Submits a support-chat request and returns the server-sent event stream as text. Use only when integrating the public support-chat feature; this is not a payment operation. |
 | Contact helpers | `PhoneNumber.Normalize` | `Local helper` | Removes display punctuation and returns the phone value in the configured national or international form. Prepare a phone value before validating or sending it to a method that requires one. |
 | Contact helpers | `PhoneNumber.Format` | `Local helper` | Formats a valid phone number for display; it does not change the API payload automatically. Show a readable phone number in a form or confirmation screen. |
