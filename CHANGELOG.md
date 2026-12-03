@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.6
+
+- Add EDPay Wallet partner challenge status and cancellation methods.
+- Add hosted payment and invoice wallet challenge, cancellation, and code-confirmation methods.
+- Document QR metadata returned with payment creation and the timer, retry, and status-confirmation rules.
+- Keep QR payload handling as JSON; the SDK does not create QR images or payment URLs.
+
 ## 1.6.3
 
 - Refresh package metadata and document the current public catalog contract: hosted `logo_url` and unavailable provider pricing.

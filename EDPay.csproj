@@ -4,9 +4,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>EDPay.SDK</PackageId>
-    <Version>1.6.3</Version>
+    <Version>1.6.6</Version>
     <Authors>Edutecka Servicos Tecnologicos Lda</Authors>
     <Company>Edutecka Servicos Tecnologicos Lda</Company>
     <Description>Official EDPay platform SDK for .NET / C#</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
 </Project>

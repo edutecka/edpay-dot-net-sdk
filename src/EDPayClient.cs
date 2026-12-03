@@ -42,8 +42,8 @@ namespace EDPay.Sdk
                 throw new ArgumentException("A valid pk_test_/pk_live_ PublicKey (24 hex characters) and sk_test_/sk_live_ PrivateKey (64 hex characters) are required.", nameof(options));
             if (publicMode != privateMode)
                 throw new ArgumentException("EDPay PublicKey and PrivateKey must use the same environment (test or live).", nameof(options));
-            options.PublicKey = publicKey;
-            options.PrivateKey = privateKey;
+            options.PublicKey = publicKey!;
+            options.PrivateKey = privateKey!;
             _httpClient = httpClient ?? new HttpClient();
             _httpClient.Timeout = options.Timeout;
 
@@ -80,7 +80,7 @@ namespace EDPay.Sdk
                 request.Headers.Add("X-EDPay-Private-Key", _options.PrivateKey);
             }
             request.Headers.Add("Accept", "application/json");
-            request.Headers.Add("User-Agent", "EDPay-DotNet-SDK/1.6.3");
+            request.Headers.Add("User-Agent", "EDPay-DotNet-SDK/1.6.6");
 
             if (!string.IsNullOrWhiteSpace(idempotencyKey))
             {

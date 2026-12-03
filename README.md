@@ -12,7 +12,7 @@ EDPay .NET client for server-to-server payments and hosted checkout.
 Install the SDK from NuGet in your application's directory:
 
 ```bash
-dotnet add package EDPay.Sdk --version 1.6.3
+dotnet add package EDPay.Sdk --version 1.6.6
 ```
 
 ## Create a payment
@@ -68,6 +68,16 @@ string checkoutJson = await client.Payments.PublicCheckoutAsync(paymentId, "{}",
 
 `PrivateCheckoutAsync` submits a method from your backend. `PublicCheckoutAsync` returns an opaque token for hosted checkout. `LinkCheckoutAsync` returns a shareable token for this same payment. `ListCheckoutsAsync(paymentId)` lists private executions, public/link executions, and sessions where no method was submitted; each execution keeps its originating checkout mode. `RetrieveAsync(paymentId)` fetches status from the API; use verified webhooks for asynchronous updates.
 
+## EDPay Wallet in a custom checkout
+
+Create the payment once. When the EDPay Wallet gateway is active, the create response includes `data.edpay_wallet.qr` as JSON metadata. Use that payload directly with the QR renderer in your application; it contains only `type`, `version`, and `challenge_id`, with no URL, link, amount, currency, image, or secret. Do not make a separate request just to obtain this QR payload.
+
+For account confirmation, start the wallet operation on the same payment with `PrivateCheckoutEdpayWalletAccountAsync`. The API requires the customer's numeric EDPay account number and a confirmation mode (`DeviceApproval` or `EmailCode`). For email confirmation, show the code field when the option is selected, submit one request to start delivery, then send the entered code through `Public.ConfirmWalletChallengeCodeAsync`. The SDK does not return the code or reveal the customer's email address. Never log or expose the code.
+
+Use the challenge response's `expires_at` and `expires_in_seconds` for the confirmation timer. `GetEdpayWalletChallengeAsync` reads the current state after a reload; `CancelEdpayWalletChallengeAsync` cancels a pending challenge without cancelling the payment. Cancellation can race with approval, so verify final payment status with `Payments.RetrieveAsync` or a signed webhook before updating the order. The API replaces an old wallet challenge when a deliberate new option is started on the same payment; do not create another payment or repeat a request while the current challenge is pending. A code request, QR scan, or pending state is not payment confirmation.
+
+For hosted payment or invoice checkout tokens, `Public.CreateCheckoutWalletChallengeAsync` and `Public.CreateInvoiceWalletChallengeAsync` start buyer-scoped authorization without sending partner API-key headers. `Public.CancelCheckoutWalletChallengeAsync` and `Public.CancelInvoiceWalletChallengeAsync` cancel pending requests, while `Public.ConfirmWalletChallengeCodeAsync` submits the payer-entered code. These methods are intended for server-side use; keep the private key on your server.
+
 ### Synchronous PIN confirmation
 
 For a method that uses a PIN prompt (currently M-Pesa and e-Mola), the provider's 60-second PIN window starts only after the Master dispatches the charge. The API's 80-second `private-checkout` deadline starts when it receives the request, so validation, queueing, and dispatch latency already consume that time. Other gateway methods can use different authorization flows and timings. The API returns HTTP `200` with a terminal attempt or `202` if the result is still pending, processing, or unknown when the deadline expires. The SDK transport timeout defaults to 90 seconds; keep a custom timeout above 80 seconds. If the caller disconnects, durable processing continues; configured webhook endpoints receive the event when the payment result is confirmed. You can also query `GET /v1/payments/{id}` and `GET /v1/payments/{id}/checkouts`. Do not resubmit while the attempt is pending or unknown.
@@ -80,6 +90,9 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 |---|---|---|---|
 | Payments | `Payments.CreateAsync` | `POST /v1/payments` | Creates the parent payment only. Save its ID and reference, then choose a checkout mode. |
 | Payments | `Payments.PrivateCheckoutAsync` | `POST /v1/payments/{id}/private-checkout` | Submits a selected method from your server for the existing payment. Use when your backend controls the interface. |
+| Payments | `Payments.PrivateCheckoutEdpayWalletAccountAsync` | `POST /v1/payments/{id}/private-checkout` | Starts an EDPay Wallet account confirmation on the existing payment using the account number and selected confirmation mode. |
+| Payments | `Payments.GetEdpayWalletChallengeAsync` | `GET /v1/payments/{id}/edpay-wallet-challenges/{challenge_id}` | Reads challenge and payment status, expiry, and current generation. |
+| Payments | `Payments.CancelEdpayWalletChallengeAsync` | `DELETE /v1/payments/{id}/edpay-wallet-challenges/{challenge_id}` | Cancels a pending challenge using its current generation; the parent payment remains intact. |
 | Payments | `Payments.PublicCheckoutAsync` | `POST /v1/payments/{id}/public-checkout` | Creates an opaque token for EDPay-hosted checkout on the existing payment. |
 | Payments | `Payments.LinkCheckoutAsync` | `POST /v1/payments/{id}/link-checkout` | Creates a shareable buyer token for the existing payment; it does not create another payment. |
 | Payments | `Payments.ListCheckoutsAsync` | `GET /v1/payments/{id}/checkouts` | Lists executions with their checkout mode and sessions where no method was submitted. |
@@ -117,6 +130,11 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Webhooks | `Webhooks.RetrieveDeliveryAsync` | `GET /v1/webhooks/deliveries/{id}` | Reads one delivery's status and attempt metadata. Inspect one delivery before deciding whether to retry it. |
 | Webhooks | `Webhooks.RetryDeliveryAsync` | `POST /v1/webhooks/deliveries/{id}/retry` | Queues a retry for an eligible failed delivery. Retry after fixing the receiver; the endpoint must be active. |
 | Public catalog and optional support chat | `Public.ListPaymentMethodsAsync` | `GET /v1/public/payment-methods` | Returns active methods without partner keys. `logo_url` is the hosted logo URL; `pricing.available` is false with null tariff values until approved provider pricing is published. |
+| Public checkout | `Public.CreateCheckoutWalletChallengeAsync` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge` | Starts buyer-scoped EDPay Wallet confirmation for a hosted payment token; partner-key headers are omitted. |
+| Invoice checkout | `Public.CreateInvoiceWalletChallengeAsync` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge` | Starts buyer-scoped EDPay Wallet confirmation for an invoice checkout link; partner-key headers are omitted. |
+| Public checkout | `Public.CancelCheckoutWalletChallengeAsync` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge/cancel` | Cancels a pending checkout challenge without cancelling the payment. |
+| Invoice checkout | `Public.CancelInvoiceWalletChallengeAsync` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge/cancel` | Cancels a pending invoice checkout challenge without cancelling the invoice. |
+| Buyer confirmation | `Public.ConfirmWalletChallengeCodeAsync` | `POST /v1/payments/edpay-wallet/confirm-code` | Submits the one-time code with the challenge generation; partner-key headers are omitted. Do not expose or log the code. |
 | Public catalog and optional support chat | `Public.SupportChatAsync` | `POST /v1/public/support/chat` | Submits a support-chat request and returns the server-sent event stream as text. Use only when integrating the public support-chat feature; this is not a payment operation. |
 | Contact helpers | `PhoneNumber.Normalize` | `Local helper` | Removes display punctuation and returns the phone value in the configured national or international form. Prepare a phone value before validating or sending it to a method that requires one. |
 | Contact helpers | `PhoneNumber.Format` | `Local helper` | Formats a valid phone number for display; it does not change the API payload automatically. Show a readable phone number in a form or confirmation screen. |
