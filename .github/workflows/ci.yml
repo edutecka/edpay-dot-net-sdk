@@ -21,3 +21,5 @@ jobs:
           dotnet-version: "8.0.x"
       - run: dotnet run --project tests/EDPay.Sdk.Tests.csproj --configuration Release --property:TargetFrameworks=net8.0
       - run: dotnet pack EDPay.Sdk.csproj --configuration Release --output artifacts
+      - name: Verify the NuGet package includes its readme
+        run: python3 -c 'import glob, zipfile; packages = glob.glob("artifacts/EDPay.Sdk.*.nupkg"); assert packages, "NuGet package was not created"; assert any("README.md" in zipfile.ZipFile(package).namelist() for package in packages), "NuGet package is missing README.md"'
