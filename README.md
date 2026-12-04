@@ -12,8 +12,19 @@ EDPay .NET client for server-to-server payments and hosted checkout.
 Install the SDK from NuGet in your application's directory:
 
 ```bash
-dotnet add package EDPay.Sdk --version 1.6.6
+dotnet add package EDPay.Sdk --version 1.6.7
 ```
+
+### NuGet publishing
+
+Releases use NuGet Trusted Publishing with GitHub Actions. Configure the repository secret `NUGET_USER` with the NuGet.org username for the package owner, then register this one-time trusted-publishing policy on NuGet.org:
+
+- Repository owner: `edutecka`
+- Repository: `edpay-dot-net-sdk`
+- Workflow file: `publish.yml`
+- Environment: leave empty
+
+After the policy is active, pushing a matching version tag such as `v1.6.7` builds and publishes the package without a long-lived NuGet API key.
 
 ## Create a payment
 

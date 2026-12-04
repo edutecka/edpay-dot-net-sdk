@@ -21,6 +21,9 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
@@ -47,12 +50,28 @@ jobs:
       - name: Pack canonical NuGet package
         run: dotnet pack EDPay.Sdk.csproj --configuration Release --output artifacts
 
+      - name: Verify NuGet trusted-publisher username is configured
+        env:
+          NUGET_USER: ${{ secrets.NUGET_USER }}
+        shell: bash
+        run: |
+          if [[ -z "$NUGET_USER" ]]; then
+            echo "::error::Set the NUGET_USER repository secret and configure the NuGet trusted-publishing policy before publishing."
+            exit 1
+          fi
+
+      - name: Exchange GitHub OIDC token for a temporary NuGet API key
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Publish to NuGet.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           if [ -z "$NUGET_API_KEY" ]; then
-            echo "::error::Add the NUGET_API_KEY repository secret before publishing."
+            echo "::error::NuGet did not issue a temporary API key; verify the trusted-publishing policy and NUGET_USER."
             exit 1
           fi
           dotnet nuget push "artifacts/EDPay.Sdk.${RELEASE_TAG#v}.nupkg" \

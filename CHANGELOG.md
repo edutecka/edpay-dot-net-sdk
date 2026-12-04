@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.7
+
+- Release the hosted EDPay Wallet challenge cancellation methods for payments and invoices through NuGet.
+- Use NuGet Trusted Publishing with GitHub Actions instead of a long-lived API key.
+- No breaking API changes.
+
 ## 1.6.6
 
 - Add EDPay Wallet partner challenge status and cancellation methods.
