@@ -3,15 +3,14 @@ namespace EDPay.Sdk.Resources
     /// <summary>Buyer authorization choices for hosted EDPay Wallet checkout.</summary>
     public enum EdpayWalletAuthorizationMode
     {
-        PanelCode,
-        DeviceApproval,
+        TotpCode,
         EmailCode
     }
 
     /// <summary>Confirmation choices when a partner starts an EDPay Wallet payment.</summary>
     public enum EdpayWalletPaymentAuthorizationMode
     {
-        DeviceApproval,
+        TotpCode,
         EmailCode
     }
 
@@ -21,8 +20,7 @@ namespace EDPay.Sdk.Resources
         {
             switch (mode)
             {
-                case EdpayWalletAuthorizationMode.PanelCode: return "panel_code";
-                case EdpayWalletAuthorizationMode.DeviceApproval: return "device_approval";
+                case EdpayWalletAuthorizationMode.TotpCode: return "totp_code";
                 case EdpayWalletAuthorizationMode.EmailCode: return "email_code";
                 default: throw new System.ArgumentOutOfRangeException(nameof(mode));
             }
@@ -32,7 +30,7 @@ namespace EDPay.Sdk.Resources
         {
             switch (mode)
             {
-                case EdpayWalletPaymentAuthorizationMode.DeviceApproval: return "device_approval";
+                case EdpayWalletPaymentAuthorizationMode.TotpCode: return "totp_code";
                 case EdpayWalletPaymentAuthorizationMode.EmailCode: return "email_code";
                 default: throw new System.ArgumentOutOfRangeException(nameof(mode));
             }

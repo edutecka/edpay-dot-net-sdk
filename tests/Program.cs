@@ -57,7 +57,7 @@ internal static class Program
         var client = CreateClient(handler);
 
         await client.Public.CreateCheckoutWalletChallengeAsync(
-            "token/with-special", EdpayWalletAuthorizationMode.PanelCode, "ORDER-HOSTED-WALLET-0001", "12345678");
+            "token/with-special", EdpayWalletAuthorizationMode.EmailCode, "ORDER-HOSTED-WALLET-0001", "12345678");
 
         Equal(HttpMethod.Post, handler.Method, "hosted challenge method");
         Equal("/v1/payments/checkouts/token%2Fwith-special/edpay-wallet/challenge", handler.Path, "hosted challenge route");
@@ -65,7 +65,7 @@ internal static class Program
         Equal(null, handler.PublicKey, "hosted challenge public-key omission");
         Equal(null, handler.PrivateKey, "hosted challenge private-key omission");
         using var body = JsonDocument.Parse(handler.Body!);
-        Equal("panel_code", body.RootElement.GetProperty("authorization_mode").GetString(), "hosted challenge mode");
+        Equal("email_code", body.RootElement.GetProperty("authorization_mode").GetString(), "hosted challenge mode");
         Equal("12345678", body.RootElement.GetProperty("account_number").GetString(), "hosted challenge account");
     }
 
@@ -154,11 +154,11 @@ internal static class Program
         var client = CreateClient(handler);
 
         await client.Public.CreateCheckoutWalletChallengeAsync(
-            "checkout_token", EdpayWalletAuthorizationMode.DeviceApproval, "ORDER-QR-CHALLENGE-0001");
+            "checkout_token", EdpayWalletAuthorizationMode.TotpCode, "ORDER-QR-CHALLENGE-0001");
 
         Equal(null, handler.PublicKey, "QR challenge public-key omission");
         using var body = JsonDocument.Parse(handler.Body!);
-        Equal("device_approval", body.RootElement.GetProperty("authorization_mode").GetString(), "QR challenge mode");
+        Equal("totp_code", body.RootElement.GetProperty("authorization_mode").GetString(), "QR challenge mode");
         if (body.RootElement.TryGetProperty("account_number", out _))
             throw new InvalidOperationException("QR challenge must omit account_number.");
     }

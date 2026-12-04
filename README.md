@@ -12,7 +12,7 @@ EDPay .NET client for server-to-server payments and hosted checkout.
 Install the SDK from NuGet in your application's directory:
 
 ```bash
-dotnet add package EDPay.Sdk --version 1.6.7
+dotnet add package EDPay.Sdk --version 1.6.8
 ```
 
 ### NuGet publishing
@@ -24,7 +24,7 @@ Releases use NuGet Trusted Publishing with GitHub Actions. Configure the reposit
 - Workflow file: `publish.yml`
 - Environment: leave empty
 
-After the policy is active, pushing a matching version tag such as `v1.6.7` builds and publishes the package without a long-lived NuGet API key.
+After the policy is active, pushing a matching version tag such as `v1.6.8` builds and publishes the package without a long-lived NuGet API key.
 
 ## Create a payment
 
@@ -79,11 +79,13 @@ string checkoutJson = await client.Payments.PublicCheckoutAsync(paymentId, "{}",
 
 `PrivateCheckoutAsync` submits a method from your backend. `PublicCheckoutAsync` returns an opaque token for hosted checkout. `LinkCheckoutAsync` returns a shareable token for this same payment. `ListCheckoutsAsync(paymentId)` lists private executions, public/link executions, and sessions where no method was submitted; each execution keeps its originating checkout mode. `RetrieveAsync(paymentId)` fetches status from the API; use verified webhooks for asynchronous updates.
 
+Custom integrations that assumed account authorization could complete without a buyer code must update that flow. Account-number payments now require an eight-digit email code sent without disclosing the verified email address. QR payments require a scan in an authenticated EDPay session and a six-digit TOTP when configured, otherwise an eight-digit email code. Include the current `generation` in confirmations and cancellations; retries and status checks must use the active challenge generation.
+
 ## EDPay Wallet in a custom checkout
 
 Create the payment once. When the EDPay Wallet gateway is active, the create response includes `data.edpay_wallet.qr` as JSON metadata. Use that payload directly with the QR renderer in your application; it contains only `type`, `version`, and `challenge_id`, with no URL, link, amount, currency, image, or secret. Do not make a separate request just to obtain this QR payload.
 
-For account confirmation, start the wallet operation on the same payment with `PrivateCheckoutEdpayWalletAccountAsync`. The API requires the customer's numeric EDPay account number and a confirmation mode (`DeviceApproval` or `EmailCode`). For email confirmation, show the code field when the option is selected, submit one request to start delivery, then send the entered code through `Public.ConfirmWalletChallengeCodeAsync`. The SDK does not return the code or reveal the customer's email address. Never log or expose the code.
+For account confirmation, start the wallet operation on the same payment with `PrivateCheckoutEdpayWalletAccountAsync`. The API requires the customer's numeric EDPay account number and `EmailCode`. For email confirmation, show the code field when the option is selected, submit one request to start delivery, then send the entered code through `Public.ConfirmWalletChallengeCodeAsync`. The SDK does not return the code or reveal the customer's email address. Never log or expose the code. `TotpCode` applies to QR confirmation and must omit the account number.
 
 Use the challenge response's `expires_at` and `expires_in_seconds` for the confirmation timer. `GetEdpayWalletChallengeAsync` reads the current state after a reload; `CancelEdpayWalletChallengeAsync` cancels a pending challenge without cancelling the payment. Cancellation can race with approval, so verify final payment status with `Payments.RetrieveAsync` or a signed webhook before updating the order. The API replaces an old wallet challenge when a deliberate new option is started on the same payment; do not create another payment or repeat a request while the current challenge is pending. A code request, QR scan, or pending state is not payment confirmation.
 

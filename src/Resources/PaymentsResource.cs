@@ -15,6 +15,7 @@ namespace EDPay.Sdk.Resources
         public Task<string> PrivateCheckoutEdpayWalletAccountAsync(string paymentId, string accountNumber, EdpayWalletPaymentAuthorizationMode authorizationMode, string idempotencyKey)
         {
             ValidateAccountNumber(accountNumber);
+            if (authorizationMode != EdpayWalletPaymentAuthorizationMode.EmailCode) throw new ArgumentException("Account-number confirmation requires EmailCode.", nameof(authorizationMode));
             var mode = authorizationMode.ToApiValue();
             var payload = "{\"method\":\"edpay_wallet\",\"account_number\":\"" + accountNumber + "\",\"authorization_mode\":\"" + mode + "\"}";
             return PrivateCheckoutAsync(paymentId, payload, idempotencyKey);

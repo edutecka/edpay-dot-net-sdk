@@ -1,3 +1,8 @@
+## 1.6.8
+
+- Update EDPay Wallet authorization to generation-aware email/TOTP confirmation; payment creation returns the QR challenge inline when enabled.
+- Document hosted checkout wallet code and QR handling.
+
 # Changelog
 
 ## 1.6.7

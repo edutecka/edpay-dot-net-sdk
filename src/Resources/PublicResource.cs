@@ -70,8 +70,10 @@ namespace EDPay.Sdk.Resources
         private static void ValidateWalletChallenge(EdpayWalletAuthorizationMode authorizationMode, string? accountNumber)
         {
             var mode = authorizationMode.ToApiValue();
-            if ((mode == "panel_code" || mode == "email_code") && accountNumber == null)
-                throw new ArgumentException("This authorization mode requires an EDPay account number.", nameof(accountNumber));
+            if (mode == "email_code" && accountNumber == null)
+                throw new ArgumentException("Email-code account confirmation requires an EDPay account number.", nameof(accountNumber));
+            if (mode == "totp_code" && accountNumber != null)
+                throw new ArgumentException("QR confirmation must omit the account number.", nameof(accountNumber));
             if (accountNumber != null && (accountNumber.Length < 8 || accountNumber.Length > 16))
                 throw new ArgumentException("Account number must contain 8 to 16 digits.", nameof(accountNumber));
             if (accountNumber != null)
