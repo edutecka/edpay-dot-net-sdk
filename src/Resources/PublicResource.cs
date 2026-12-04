@@ -46,6 +46,30 @@ namespace EDPay.Sdk.Resources
             return _client.SendPublicRequestAsync(HttpMethod.Post, "/v1/payments/edpay-wallet/confirm-code", payload, idempotencyKey);
         }
 
+        /// <summary>Resends the email confirmation code for a hosted payment checkout.</summary>
+        public Task<string> ResendCheckoutWalletEmailCodeAsync(string checkoutToken, string challengeId, int generation)
+        {
+            ValidateChallengeId(challengeId);
+            if (generation < 1) throw new ArgumentOutOfRangeException(nameof(generation), "Generation must be positive.");
+            var payload = "{\"challenge_id\":\"" + challengeId + "\",\"generation\":" + generation + "}";
+            return _client.SendPublicRequestAsync(
+                HttpMethod.Post,
+                $"/v1/payments/checkouts/{Uri.EscapeDataString(checkoutToken)}/edpay-wallet/challenge/resend",
+                payload);
+        }
+
+        /// <summary>Resends the email confirmation code for an invoice checkout link.</summary>
+        public Task<string> ResendInvoiceWalletEmailCodeAsync(string invoiceLinkId, string challengeId, int generation)
+        {
+            ValidateChallengeId(challengeId);
+            if (generation < 1) throw new ArgumentOutOfRangeException(nameof(generation), "Generation must be positive.");
+            var payload = "{\"challenge_id\":\"" + challengeId + "\",\"generation\":" + generation + "}";
+            return _client.SendPublicRequestAsync(
+                HttpMethod.Post,
+                $"/v1/invoices/checkouts/{Uri.EscapeDataString(invoiceLinkId)}/edpay-wallet/challenge/resend",
+                payload);
+        }
+
         /// <summary>Cancels a pending challenge for a hosted payment token. This does not cancel the payment.</summary>
         public Task<string> CancelCheckoutWalletChallengeAsync(string checkoutToken, string challengeId, int generation, string idempotencyKey) =>
             CancelWalletChallengeAsync($"/v1/payments/checkouts/{Uri.EscapeDataString(checkoutToken)}/edpay-wallet/challenge/cancel", challengeId, generation, idempotencyKey);
@@ -70,8 +94,8 @@ namespace EDPay.Sdk.Resources
         private static void ValidateWalletChallenge(EdpayWalletAuthorizationMode authorizationMode, string? accountNumber)
         {
             var mode = authorizationMode.ToApiValue();
-            if (mode == "email_code" && accountNumber == null)
-                throw new ArgumentException("Email-code account confirmation requires an EDPay account number.", nameof(accountNumber));
+            if ((mode == "email_code" || mode == "device_approval") && accountNumber == null)
+                throw new ArgumentException("Account confirmation requires an EDPay account number.", nameof(accountNumber));
             if (mode == "totp_code" && accountNumber != null)
                 throw new ArgumentException("QR confirmation must omit the account number.", nameof(accountNumber));
             if (accountNumber != null && (accountNumber.Length < 8 || accountNumber.Length > 16))

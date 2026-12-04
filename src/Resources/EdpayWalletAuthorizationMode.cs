@@ -4,14 +4,16 @@ namespace EDPay.Sdk.Resources
     public enum EdpayWalletAuthorizationMode
     {
         TotpCode,
-        EmailCode
+        EmailCode,
+        DeviceApproval
     }
 
     /// <summary>Confirmation choices when a partner starts an EDPay Wallet payment.</summary>
     public enum EdpayWalletPaymentAuthorizationMode
     {
         TotpCode,
-        EmailCode
+        EmailCode,
+        DeviceApproval
     }
 
     internal static class EdpayWalletAuthorizationModeExtensions
@@ -22,6 +24,7 @@ namespace EDPay.Sdk.Resources
             {
                 case EdpayWalletAuthorizationMode.TotpCode: return "totp_code";
                 case EdpayWalletAuthorizationMode.EmailCode: return "email_code";
+                case EdpayWalletAuthorizationMode.DeviceApproval: return "device_approval";
                 default: throw new System.ArgumentOutOfRangeException(nameof(mode));
             }
         }
@@ -32,6 +35,7 @@ namespace EDPay.Sdk.Resources
             {
                 case EdpayWalletPaymentAuthorizationMode.TotpCode: return "totp_code";
                 case EdpayWalletPaymentAuthorizationMode.EmailCode: return "email_code";
+                case EdpayWalletPaymentAuthorizationMode.DeviceApproval: return "device_approval";
                 default: throw new System.ArgumentOutOfRangeException(nameof(mode));
             }
         }

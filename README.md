@@ -12,7 +12,7 @@ EDPay .NET client for server-to-server payments and hosted checkout.
 Install the SDK from NuGet in your application's directory:
 
 ```bash
-dotnet add package EDPay.Sdk --version 1.6.8
+dotnet add package EDPay.Sdk --version 1.6.9
 ```
 
 ### NuGet publishing
@@ -24,7 +24,7 @@ Releases use NuGet Trusted Publishing with GitHub Actions. Configure the reposit
 - Workflow file: `publish.yml`
 - Environment: leave empty
 
-After the policy is active, pushing a matching version tag such as `v1.6.8` builds and publishes the package without a long-lived NuGet API key.
+After the policy is active, pushing a matching version tag such as `v1.6.9` builds and publishes the package without a long-lived NuGet API key.
 
 ## Create a payment
 
@@ -79,13 +79,13 @@ string checkoutJson = await client.Payments.PublicCheckoutAsync(paymentId, "{}",
 
 `PrivateCheckoutAsync` submits a method from your backend. `PublicCheckoutAsync` returns an opaque token for hosted checkout. `LinkCheckoutAsync` returns a shareable token for this same payment. `ListCheckoutsAsync(paymentId)` lists private executions, public/link executions, and sessions where no method was submitted; each execution keeps its originating checkout mode. `RetrieveAsync(paymentId)` fetches status from the API; use verified webhooks for asynchronous updates.
 
-Custom integrations that assumed account authorization could complete without a buyer code must update that flow. Account-number payments now require an eight-digit email code sent without disclosing the verified email address. QR payments require a scan in an authenticated EDPay session and a six-digit TOTP when configured, otherwise an eight-digit email code. Include the current `generation` in confirmations and cancellations; retries and status checks must use the active challenge generation.
+Custom integrations that assumed account authorization could complete without buyer authorization must update that flow. For account-number payments, the API defaults to `DeviceApproval`; choose `EmailCode` when the payer should receive an eight-digit code by email. QR payments use `TotpCode` and require the payer to authorize from an authenticated EDPay session with a six-digit TOTP or the available email fallback. Include the current `generation` in confirmations, resends, and cancellations; retries and status checks must use the active challenge generation.
 
 ## EDPay Wallet in a custom checkout
 
 Create the payment once. When the EDPay Wallet gateway is active, the create response includes `data.edpay_wallet.qr` as JSON metadata. Use that payload directly with the QR renderer in your application; it contains only `type`, `version`, and `challenge_id`, with no URL, link, amount, currency, image, or secret. Do not make a separate request just to obtain this QR payload.
 
-For account confirmation, start the wallet operation on the same payment with `PrivateCheckoutEdpayWalletAccountAsync`. The API requires the customer's numeric EDPay account number and `EmailCode`. For email confirmation, show the code field when the option is selected, submit one request to start delivery, then send the entered code through `Public.ConfirmWalletChallengeCodeAsync`. The SDK does not return the code or reveal the customer's email address. Never log or expose the code. `TotpCode` applies to QR confirmation and must omit the account number.
+For account confirmation, start the wallet operation on the same payment with `PrivateCheckoutEdpayWalletAccountAsync`. Provide the customer's numeric EDPay account number and select `DeviceApproval` or `EmailCode`. For email confirmation, start delivery and then send the entered code through `Public.ConfirmWalletChallengeCodeAsync`; hosted payment and invoice checkouts can resend an active email code with the corresponding `Resend*WalletEmailCodeAsync` method and the current generation. The SDK does not return the code or reveal the customer's email address. Never log or expose the code. Use `PrivateCheckoutEdpayWalletQrAsync` for partner QR checkout; `TotpCode` applies to QR confirmation and must omit the account number.
 
 Use the challenge response's `expires_at` and `expires_in_seconds` for the confirmation timer. `GetEdpayWalletChallengeAsync` reads the current state after a reload; `CancelEdpayWalletChallengeAsync` cancels a pending challenge without cancelling the payment. Cancellation can race with approval, so verify final payment status with `Payments.RetrieveAsync` or a signed webhook before updating the order. The API replaces an old wallet challenge when a deliberate new option is started on the same payment; do not create another payment or repeat a request while the current challenge is pending. A code request, QR scan, or pending state is not payment confirmation.
 
@@ -104,6 +104,7 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Payments | `Payments.CreateAsync` | `POST /v1/payments` | Creates the parent payment only. Save its ID and reference, then choose a checkout mode. |
 | Payments | `Payments.PrivateCheckoutAsync` | `POST /v1/payments/{id}/private-checkout` | Submits a selected method from your server for the existing payment. Use when your backend controls the interface. |
 | Payments | `Payments.PrivateCheckoutEdpayWalletAccountAsync` | `POST /v1/payments/{id}/private-checkout` | Starts an EDPay Wallet account confirmation on the existing payment using the account number and selected confirmation mode. |
+| Payments | `Payments.PrivateCheckoutEdpayWalletQrAsync` | `POST /v1/payments/{id}/private-checkout` | Starts a QR challenge for the payer to authorize using TOTP in EDPay. |
 | Payments | `Payments.GetEdpayWalletChallengeAsync` | `GET /v1/payments/{id}/edpay-wallet-challenges/{challenge_id}` | Reads challenge and payment status, expiry, and current generation. |
 | Payments | `Payments.CancelEdpayWalletChallengeAsync` | `DELETE /v1/payments/{id}/edpay-wallet-challenges/{challenge_id}` | Cancels a pending challenge using its current generation; the parent payment remains intact. |
 | Payments | `Payments.PublicCheckoutAsync` | `POST /v1/payments/{id}/public-checkout` | Creates an opaque token for EDPay-hosted checkout on the existing payment. |
@@ -145,6 +146,8 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Public catalog and optional support chat | `Public.ListPaymentMethodsAsync` | `GET /v1/public/payment-methods` | Returns active methods without partner keys. `logo_url` is the hosted logo URL; `pricing.available` is false with null tariff values until approved provider pricing is published. |
 | Public checkout | `Public.CreateCheckoutWalletChallengeAsync` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge` | Starts buyer-scoped EDPay Wallet confirmation for a hosted payment token; partner-key headers are omitted. |
 | Invoice checkout | `Public.CreateInvoiceWalletChallengeAsync` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge` | Starts buyer-scoped EDPay Wallet confirmation for an invoice checkout link; partner-key headers are omitted. |
+| Hosted code resend | `Public.ResendCheckoutWalletEmailCodeAsync` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge/resend` | Resends an active email code using the current challenge generation; partner-key headers are omitted. |
+| Invoice code resend | `Public.ResendInvoiceWalletEmailCodeAsync` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge/resend` | Resends an active invoice email code using the current challenge generation; partner-key headers are omitted. |
 | Public checkout | `Public.CancelCheckoutWalletChallengeAsync` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge/cancel` | Cancels a pending checkout challenge without cancelling the payment. |
 | Invoice checkout | `Public.CancelInvoiceWalletChallengeAsync` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge/cancel` | Cancels a pending invoice checkout challenge without cancelling the invoice. |
 | Buyer confirmation | `Public.ConfirmWalletChallengeCodeAsync` | `POST /v1/payments/edpay-wallet/confirm-code` | Submits the one-time code with the challenge generation; partner-key headers are omitted. Do not expose or log the code. |

@@ -1,9 +1,15 @@
+# Changelog
+
+## 1.6.9
+
+- Add EDPay Wallet device-approval mode for hosted and partner checkout.
+- Add partner QR checkout and hosted payment/invoice email-code resend helpers.
+- Preserve existing email-code, TOTP, status, confirmation, and cancellation APIs.
+
 ## 1.6.8
 
 - Update EDPay Wallet authorization to generation-aware email/TOTP confirmation; payment creation returns the QR challenge inline when enabled.
 - Document hosted checkout wallet code and QR handling.
-
-# Changelog
 
 ## 1.6.7
 

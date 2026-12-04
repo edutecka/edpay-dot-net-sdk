@@ -15,9 +15,16 @@ namespace EDPay.Sdk.Resources
         public Task<string> PrivateCheckoutEdpayWalletAccountAsync(string paymentId, string accountNumber, EdpayWalletPaymentAuthorizationMode authorizationMode, string idempotencyKey)
         {
             ValidateAccountNumber(accountNumber);
-            if (authorizationMode != EdpayWalletPaymentAuthorizationMode.EmailCode) throw new ArgumentException("Account-number confirmation requires EmailCode.", nameof(authorizationMode));
+            if (authorizationMode == EdpayWalletPaymentAuthorizationMode.TotpCode) throw new ArgumentException("TOTP confirmation is for QR checkout and cannot include an account number.", nameof(authorizationMode));
             var mode = authorizationMode.ToApiValue();
             var payload = "{\"method\":\"edpay_wallet\",\"account_number\":\"" + accountNumber + "\",\"authorization_mode\":\"" + mode + "\"}";
+            return PrivateCheckoutAsync(paymentId, payload, idempotencyKey);
+        }
+
+        /// <summary>Starts an EDPay Wallet QR challenge on an existing payment. The payer approves it with TOTP in EDPay.</summary>
+        public Task<string> PrivateCheckoutEdpayWalletQrAsync(string paymentId, string idempotencyKey)
+        {
+            var payload = "{\"method\":\"edpay_wallet\",\"authorization_mode\":\"totp_code\"}";
             return PrivateCheckoutAsync(paymentId, payload, idempotencyKey);
         }
 

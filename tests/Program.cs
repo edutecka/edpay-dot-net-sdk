@@ -16,13 +16,18 @@ internal static class Program
             await PrivateWalletAccountCheckoutUsesPartnerAuthenticationAndSelectedMode();
             await HostedCheckoutChallengeOmitsPartnerKeysAndSendsIdempotencyKey();
             await InvoiceWalletChallengeUsesPublicRouteAndOmitsPartnerKeys();
+            await HostedDeviceApprovalUsesAccountNumberWithoutPartnerKeys();
+            await HostedEmailCodeCanBeResentWithoutPartnerKeys();
+            await InvoiceEmailCodeCanBeResentWithoutPartnerKeys();
             await CodeConfirmationOmitsPartnerKeysAndIncludesGeneration();
             await ChallengeStatusUsesPartnerReadRoute();
             await PartnerCancellationUsesDeleteBodyAndKeepsParentPaymentRoute();
             await InvoiceCancellationUsesPublicRouteAndOmitsPartnerKeys();
             await PublicChallengeSupportsQrModeWithoutAccountNumber();
+            await PartnerAccountCheckoutSupportsDeviceApproval();
+            await PartnerQrCheckoutUsesTotpMode();
             InvalidCodesAndGenerationsFailBeforeRequest();
-            Console.WriteLine("EDPay Wallet SDK contract checks passed (9 checks).");
+            Console.WriteLine("EDPay Wallet SDK contract checks passed (14 checks).");
             return 0;
         }
         catch (Exception exception)
@@ -103,6 +108,48 @@ internal static class Program
         Equal("12345678", body.RootElement.GetProperty("account_number").GetString(), "invoice challenge account");
     }
 
+    private static async Task HostedDeviceApprovalUsesAccountNumberWithoutPartnerKeys()
+    {
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        await client.Public.CreateCheckoutWalletChallengeAsync(
+            "checkout_token", EdpayWalletAuthorizationMode.DeviceApproval, "ORDER-DEVICE-APPROVAL-0001", "12345678");
+
+        Equal(null, handler.PublicKey, "device approval public-key omission");
+        using var body = JsonDocument.Parse(handler.Body!);
+        Equal("device_approval", body.RootElement.GetProperty("authorization_mode").GetString(), "device approval mode");
+        Equal("12345678", body.RootElement.GetProperty("account_number").GetString(), "device approval account");
+    }
+
+    private static async Task HostedEmailCodeCanBeResentWithoutPartnerKeys()
+    {
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        await client.Public.ResendCheckoutWalletEmailCodeAsync("checkout_token", "wpc_abcd1234", 2);
+
+        Equal(HttpMethod.Post, handler.Method, "checkout resend method");
+        Equal("/v1/payments/checkouts/checkout_token/edpay-wallet/challenge/resend", handler.Path, "checkout resend route");
+        Equal(null, handler.PublicKey, "checkout resend public-key omission");
+        using var body = JsonDocument.Parse(handler.Body!);
+        Equal("wpc_abcd1234", body.RootElement.GetProperty("challenge_id").GetString(), "checkout resend challenge ID");
+        Equal(2, body.RootElement.GetProperty("generation").GetInt32(), "checkout resend generation");
+    }
+
+    private static async Task InvoiceEmailCodeCanBeResentWithoutPartnerKeys()
+    {
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        await client.Public.ResendInvoiceWalletEmailCodeAsync("link_123", "wpc_abcd1234", 1);
+
+        Equal("/v1/invoices/checkouts/link_123/edpay-wallet/challenge/resend", handler.Path, "invoice resend route");
+        Equal(null, handler.PublicKey, "invoice resend public-key omission");
+        using var body = JsonDocument.Parse(handler.Body!);
+        Equal(1, body.RootElement.GetProperty("generation").GetInt32(), "invoice resend generation");
+    }
+
     private static async Task ChallengeStatusUsesPartnerReadRoute()
     {
         var handler = new CapturingHandler();
@@ -161,6 +208,35 @@ internal static class Program
         Equal("totp_code", body.RootElement.GetProperty("authorization_mode").GetString(), "QR challenge mode");
         if (body.RootElement.TryGetProperty("account_number", out _))
             throw new InvalidOperationException("QR challenge must omit account_number.");
+    }
+
+    private static async Task PartnerAccountCheckoutSupportsDeviceApproval()
+    {
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        await client.Payments.PrivateCheckoutEdpayWalletAccountAsync(
+            "pay_123", "12345678", EdpayWalletPaymentAuthorizationMode.DeviceApproval, "ORDER-WALLET-DEVICE-0001");
+
+        Equal("/v1/payments/pay_123/private-checkout", handler.Path, "device account checkout route");
+        Equal("sk_test_" + new string('b', 64), handler.PrivateKey, "device account checkout partner authentication");
+        using var body = JsonDocument.Parse(handler.Body!);
+        Equal("device_approval", body.RootElement.GetProperty("authorization_mode").GetString(), "partner device approval mode");
+    }
+
+    private static async Task PartnerQrCheckoutUsesTotpMode()
+    {
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        await client.Payments.PrivateCheckoutEdpayWalletQrAsync("pay_123", "ORDER-WALLET-QR-0001");
+
+        Equal("/v1/payments/pay_123/private-checkout", handler.Path, "QR checkout route");
+        using var body = JsonDocument.Parse(handler.Body!);
+        Equal("edpay_wallet", body.RootElement.GetProperty("method").GetString(), "QR payment method");
+        Equal("totp_code", body.RootElement.GetProperty("authorization_mode").GetString(), "QR TOTP authorization mode");
+        if (body.RootElement.TryGetProperty("account_number", out _))
+            throw new InvalidOperationException("QR checkout must omit account_number.");
     }
 
     private static void InvalidCodesAndGenerationsFailBeforeRequest()
